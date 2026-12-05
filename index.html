@@ -102,6 +102,7 @@
 <script>
 /* ================= 常量 ================= */
 const REFRESH_SEC = 30;
+const BOARD_REFRESH_SEC = 2;
 const AVATAR_POOL = ['😀','😎','🐱','🐶','🐰','🐼','🦊','🐻','🐸','🐯','🦁','🐨','🐷','🐤','🐙','🌸','⭐','🔥','🍀','🌙','🎮','📚','⚽','🎧'];
 /* 内置云端存储（免注册、免填写） */
 const DB_NS = 'gb38458504041104898';
@@ -527,14 +528,24 @@ function route(){
 }
 window.addEventListener('hashchange', route);
 
+function routeName(){
+  const h = location.hash || '#/board';
+  if(h.startsWith('#/post/') || h.startsWith('#/user/')) return 'other';
+  if(h === '#/posts') return 'posts';
+  if(h === '#/notices') return 'notices';
+  if(h === '#/me') return 'me';
+  return 'board';
+}
+async function tick(){
+  await refresh();
+  const el = document.activeElement;
+  const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+  if(!typing) route();
+}
 (async function boot(){
   await refresh(); route();
-  setInterval(async () => {
-    await refresh();
-    const el = document.activeElement;
-    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
-    if(!typing) route();
-  }, REFRESH_SEC * 1000);
+  setInterval(() => { if(routeName() === 'board') tick(); }, BOARD_REFRESH_SEC * 1000);
+  setInterval(() => { if(routeName() !== 'board') tick(); }, REFRESH_SEC * 1000);
 })();
 </script>
 </body>
