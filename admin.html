@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>留言板 · 后台管理</title>
+<title>admin</title>
 <style>
   :root{
     --primary:#5b7cfa; --primary-dark:#4361d8; --accent:#8f6bf0;
@@ -75,9 +75,9 @@
 
 <header>
   <div class="nav">
-    <div class="brand"><span class="logo">🔒</span><span>留言板 · 后台管理</span></div>
+    <div class="brand"><span class="logo">🔒</span><span>admin</span></div>
     <nav class="tabs">
-      <a href="留言板.html">查看前台</a>
+      <a href="index.html">查看前台</a>
     </nav>
   </div>
 </header>
@@ -106,21 +106,32 @@ function normalize(j){
   const s = emptyState();
   if(j && typeof j === 'object'){
     s.messages = (Array.isArray(j.messages) ? j.messages : []).map(m => ({
-      id: m.id,
+      id: m.id || uid(),
+      authorId: m.authorId || ('anon:' + (m.authorName || m.nickname || '匿名')),
       nickname: m.authorName || m.nickname || '匿名',
+      authorAvatar: m.authorAvatar || '',
       status: m.status === 'done' ? 'done' : 'pending',
       replies: (Array.isArray(m.replies) ? m.replies : []).map(r => ({
+        authorId: r.authorId || ('anon:' + (r.authorName || r.nickname || '匿名')),
         nickname: r.authorName || r.nickname || '匿名',
+        authorAvatar: r.authorAvatar || '',
         content: r.content || '', time: r.time || '', isAdmin: !!r.isAdmin
       })),
       content: m.content || '', time: m.time || ''
     }));
     s.posts = (Array.isArray(j.posts) ? j.posts : []).map(p => ({
-      id: p.id,
+      id: p.id || uid(),
+      authorId: p.authorId || ('anon:' + (p.authorName || p.author || '匿名')),
       author: p.authorName || p.author || '匿名',
+      authorAvatar: p.authorAvatar || '',
       title: p.title || '', content: p.content || '',
       likes: Array.isArray(p.likes) ? p.likes : [],
-      replies: Array.isArray(p.replies) ? p.replies : [],
+      replies: (Array.isArray(p.replies) ? p.replies : []).map(r => ({
+        authorId: r.authorId || ('anon:' + (r.authorName || r.nickname || '匿名')),
+        nickname: r.authorName || r.nickname || '匿名',
+        authorAvatar: r.authorAvatar || '',
+        content: r.content || '', time: r.time || '', isAdmin: !!r.isAdmin
+      })),
       time: p.time || ''
     }));
     s.notices = Array.isArray(j.notices) ? j.notices : [];
@@ -164,18 +175,32 @@ function errorBlock(){
 let adminTab = 'messages';
 function isAdminLogin(){ return sessionStorage.getItem('gb_admin') === '1'; }
 
+function bindForms(){
+  document.querySelectorAll('form[data-form]').forEach(f=>{
+    f.addEventListener('submit', e=>{
+      e.preventDefault();
+      const a=f.dataset.form, id=f.dataset.id;
+      if(a==='login') adminLogin(e);
+      else if(a==='reply') adminReply(e,id);
+      else if(a==='createPost') adminCreatePost(e);
+      else if(a==='createNotice') adminCreateNotice(e);
+    });
+  });
+}
+
 function renderAdmin(){
   const app = document.getElementById('app');
   if(!isAdminLogin()){
     app.innerHTML = `
       <div class="card login-box">
-        <h2>后台管理登录</h2>
-        <form onsubmit="return adminLogin(event)">
+        <h2>admin 登录</h2>
+        <form data-form="login">
           <div class="form-row"><label>管理密码</label><input type="password" id="adminPwd" placeholder="请输入后台密码" required></div>
           <button class="btn btn-primary" type="submit" style="width:100%">登录</button>
         </form>
         <p class="footer-tip" id="loginTip"></p>
       </div>`;
+    bindForms();
     return;
   }
   let body = '';
@@ -184,7 +209,7 @@ function renderAdmin(){
   else body = adminNotices();
 
   app.innerHTML = `
-    <h1 class="page-title">后台管理</h1>
+    <h1 class="page-title">admin</h1>
     <p class="page-desc">回复留言、标记已处理、发布公告与帖子、删除内容。</p>
     <div class="admin-tabs">
       <button class="${adminTab==='messages'?'active':''}" onclick="setAdminTab('messages')">留言管理（${state.messages.length}）</button>
@@ -195,6 +220,7 @@ function renderAdmin(){
     ${errorBlock()}
     ${body}
   `;
+  bindForms();
 }
 
 function setAdminTab(t){ adminTab = t; renderAdmin(); }
@@ -206,7 +232,7 @@ function adminLogin(e){
   else{ document.getElementById('loginTip').textContent = '密码错误，请重试。'; }
   return false;
 }
-function adminLogout(){ sessionStorage.removeItem('gb_admin'); location.href = '留言板.html'; }
+function adminLogout(){ sessionStorage.removeItem('gb_admin'); location.href = 'index.html'; }
 
 /* --- 留言管理 --- */
 function adminMessages(){
@@ -239,7 +265,7 @@ function adminMessages(){
           <button class="btn btn-danger btn-small" onclick="deleteMessage('${m.id}')">删除留言</button>
         </div>
         <div id="ar-${m.id}" class="reply-form hidden">
-          <form onsubmit="return adminReply(event,'${m.id}')">
+          <form data-form="reply" data-id="${m.id}">
             <div class="form-row"><label>回复内容（以奶芙小葵身份）</label><textarea id="arContent-${m.id}" maxlength="300" required></textarea></div>
             <button class="btn btn-primary btn-small" type="submit">发送回复</button>
             <button class="btn btn-ghost btn-small" type="button" onclick="toggleAdminReply('${m.id}')">取消</button>
@@ -260,7 +286,7 @@ async function adminReply(e, id){
   try{
     await persist(s => {
       const m = s.messages.find(x => x.id === id);
-      if(m) m.replies.push({nickname:ADMIN_NAME, authorName:ADMIN_NAME, content:content, time:fmtTime(new Date()), isAdmin:true});
+      if(m) m.replies.push({authorId:'admin', nickname:ADMIN_NAME, authorName:ADMIN_NAME, authorAvatar:'', content:content, time:fmtTime(new Date()), isAdmin:true});
     });
     renderAdmin();
   }catch(err){ alert(err.message); }
@@ -320,7 +346,7 @@ function adminPosts(){
       </div>
       <div class="post-summary" style="margin-bottom:12px">${esc(p.content)}</div>
       <div class="item-actions">
-        <a class="btn btn-ghost btn-small" href="留言板.html#/post/${p.id}" target="_blank">查看帖子</a>
+        <a class="btn btn-ghost btn-small" href="index.html#/post/${p.id}" target="_blank">查看帖子</a>
         <button class="btn btn-danger btn-small" onclick="deletePost('${p.id}')">删除帖子</button>
       </div>
       ${replies ? `<div class="replies">${replies}</div>` : ''}
@@ -329,7 +355,7 @@ function adminPosts(){
   return `
     <div class="card">
       <h3 style="margin-bottom:14px">发布新帖子</h3>
-      <form onsubmit="return adminCreatePost(event)">
+      <form data-form="createPost">
         <div class="form-row"><label>帖子标题</label><input type="text" id="postTitle" maxlength="60" required></div>
         <div class="form-row"><label>作者</label><input type="text" id="postAuthor" maxlength="20" value="奶芙小葵"></div>
         <div class="form-row"><label>帖子正文</label><textarea id="postContent" maxlength="1000" required></textarea></div>
@@ -388,7 +414,7 @@ function adminNotices(){
   return `
     <div class="card">
       <h3 style="margin-bottom:14px">发布新公告</h3>
-      <form onsubmit="return adminCreateNotice(event)">
+      <form data-form="createNotice">
         <div class="form-row"><label>公告标题</label><input type="text" id="noticeTitle" maxlength="60" required></div>
         <div class="form-row"><label>公告内容</label><textarea id="noticeContent" maxlength="500" required></textarea></div>
         <button class="btn btn-primary" type="submit">发布公告</button>

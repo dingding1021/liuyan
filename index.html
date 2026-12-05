@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>留言板</title>
+<title>index</title>
 <style>
   :root{
     --primary:#5b7cfa; --primary-dark:#4361d8; --accent:#8f6bf0;
@@ -87,7 +87,7 @@
 
 <header>
   <div class="nav">
-    <div class="brand"><span class="logo">✉</span><span>留言板</span></div>
+    <div class="brand"><span class="logo">✉</span><span>index</span></div>
     <nav class="tabs" id="tabs">
       <a href="#/board" data-route="board">留言板</a>
       <a href="#/posts" data-route="posts">帖子</a>
@@ -244,7 +244,7 @@ function renderBoard(){
     ${errorBlock()}
     ${noticesBlock()}
     <div class="card">
-      <form onsubmit="return submitMessage(event)">
+      <form data-form="msg">
         <div class="form-row"><label>留言内容（以 ${esc(me.name)} 的身份）</label><textarea id="msgContent" maxlength="500" placeholder="想说什么..." required></textarea></div>
         <button class="btn btn-primary" type="submit">发表留言</button>
       </form>
@@ -276,7 +276,7 @@ function messageCard(m){
         <button class="btn btn-ghost btn-small" onclick="toggleReplyForm('${m.id}')">回复</button>
       </div>
       <div id="reply-form-${m.id}" class="reply-form hidden">
-        <form onsubmit="return replyMessage(event,'${m.id}')">
+        <form data-form="msgReply" data-id="${m.id}">
           <div class="form-row"><label>回复内容（以 ${esc(me.name)} 的身份）</label><textarea id="rpContent-${m.id}" maxlength="300" required></textarea></div>
           <button class="btn btn-primary btn-small" type="submit">发送回复</button>
           <button class="btn btn-ghost btn-small" type="button" onclick="toggleReplyForm('${m.id}')">取消</button>
@@ -292,7 +292,7 @@ async function submitMessage(e){
   if(!content) return false;
   try{
     await persist(s => s.messages.unshift({
-      authorId: me.uid, authorName: me.name, authorAvatar: me.avatar,
+      id: uid(), authorId: me.uid, authorName: me.name, authorAvatar: me.avatar,
       content: content, status: 'pending', replies: [], time: fmtTime(new Date())
     }));
     renderBoard();
@@ -367,7 +367,7 @@ function renderPostDetail(id){
     </div>
     <div class="card">
       <h3 style="margin-bottom:14px">回复（${p.replies.length}）</h3>
-      <form onsubmit="return replyPost(event,'${p.id}')">
+      <form data-form="postReply" data-id="${p.id}">
         <div class="form-row"><label>回复内容（以 ${esc(me.name)} 的身份）</label><textarea id="postRpContent" maxlength="300" required></textarea></div>
         <button class="btn btn-primary" type="submit">发送回复</button>
       </form>
@@ -445,7 +445,7 @@ function renderMe(){
 
     <div class="card">
       <h3 style="margin-bottom:14px">发新帖子</h3>
-      <form onsubmit="return myCreatePost(event)">
+      <form data-form="myPost">
         <div class="form-row"><label>帖子标题</label><input type="text" id="myPostTitle" maxlength="60" required></div>
         <div class="form-row"><label>帖子正文</label><textarea id="myPostContent" maxlength="1000" required></textarea></div>
         <button class="btn btn-primary" type="submit">发布帖子</button>
@@ -476,7 +476,7 @@ async function myCreatePost(e){
   if(!title || !content) return false;
   try{
     await persist(s => s.posts.unshift({
-      authorId: me.uid, authorName: me.name, authorAvatar: me.avatar,
+      id: uid(), authorId: me.uid, authorName: me.name, authorAvatar: me.avatar,
       title: title, content: content, likes: [], replies: [], time: fmtTime(new Date())
     }));
     renderMe();
@@ -512,6 +512,18 @@ function renderUser(uid){
 }
 
 /* ================= 路由 ================= */
+function bindForms(){
+  document.querySelectorAll('form[data-form]').forEach(f=>{
+    f.addEventListener('submit', e=>{
+      e.preventDefault();
+      const a=f.dataset.form, id=f.dataset.id;
+      if(a==='msg') submitMessage(e);
+      else if(a==='msgReply') replyMessage(e,id);
+      else if(a==='postReply') replyPost(e,id);
+      else if(a==='myPost') myCreatePost(e);
+    });
+  });
+}
 function route(){
   const hash = location.hash || '#/board';
   const tabs = document.querySelectorAll('#tabs a');
@@ -519,12 +531,13 @@ function route(){
     const h = a.getAttribute('href');
     a.classList.toggle('active', hash === h || hash.startsWith(h + '/'));
   });
-  if(hash.startsWith('#/post/')){ renderPostDetail(hash.split('/')[2]); return; }
-  if(hash.startsWith('#/user/')){ renderUser(decodeURIComponent(hash.split('/')[2])); return; }
-  if(hash === '#/posts') renderPosts();
+  if(hash.startsWith('#/post/')) renderPostDetail(hash.split('/')[2]);
+  else if(hash.startsWith('#/user/')) renderUser(decodeURIComponent(hash.split('/')[2]));
+  else if(hash === '#/posts') renderPosts();
   else if(hash === '#/notices') renderNotices();
   else if(hash === '#/me') renderMe();
   else renderBoard();
+  bindForms();
 }
 window.addEventListener('hashchange', route);
 
