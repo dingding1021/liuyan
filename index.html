@@ -41,8 +41,12 @@
   .btn-small{padding:6px 12px;font-size:13px;border-radius:8px}
   .item{border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px;background:var(--card-solid)}
   .item-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-  .avatar{width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(135deg,#c3d4ff,#e3d4ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--primary-dark)}
+  .avatar{width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(135deg,#c3d4ff,#e3d4ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--primary-dark);font-size:17px;overflow:hidden}
+  .avatar.big{width:64px;height:64px;font-size:30px}
+  .avatar-link{text-decoration:none;display:flex;align-items:center}
   .nick{font-weight:600;font-size:15px}
+  .nick-link{text-decoration:none;color:var(--text)}
+  .nick-link:hover{color:var(--primary)}
   .badge-admin{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;font-size:11px;padding:2px 8px;border-radius:6px;font-weight:500}
   .time{color:var(--text-sub);font-size:12px}
   .tag{font-size:12px;padding:3px 10px;border-radius:8px}
@@ -55,15 +59,27 @@
   .reply .reply-body{font-size:14px;line-height:1.6;margin-top:4px;white-space:pre-wrap;word-break:break-word}
   .reply-form{margin-top:12px;background:#f6f8ff;border-radius:12px;padding:14px}
   .reply-form .form-row{margin-bottom:10px}
-  .post-card{display:block;text-decoration:none;color:inherit}
+  .post-card{display:block;text-decoration:none;color:inherit;cursor:pointer}
   .post-card:hover{border-color:var(--primary)}
   .post-title{font-size:18px;font-weight:700;margin-bottom:6px}
+  .post-title-link{font-size:18px;font-weight:700;margin-bottom:6px;color:inherit;text-decoration:none;display:inline-block}
+  .post-title-link:hover{color:var(--primary)}
   .post-summary{color:var(--text-sub);font-size:14px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .notice-item{border-left:4px solid var(--accent)}
   .notice-title{font-weight:700;font-size:16px;margin-bottom:6px}
   .notice-top{display:flex;flex-direction:column;gap:12px;margin-bottom:18px}
   .notice-top-item{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
   .empty{text-align:center;color:var(--text-sub);padding:48px 0;font-size:15px}
+  .like-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:#fff;border-radius:10px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--text-sub);transition:.15s}
+  .like-btn.liked{color:var(--danger);border-color:rgba(229,72,77,.35);background:rgba(229,72,77,.08)}
+  .like-btn:hover{border-color:var(--primary);color:var(--primary)}
+  .avatar-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .avatar-pick button{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:#fff;font-size:20px;cursor:pointer;transition:.15s}
+  .avatar-pick button.sel{border-color:var(--primary);background:rgba(91,124,250,.12);transform:scale(1.08)}
+  .profile-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .profile-meta .nick{font-size:20px}
+  .section-title{font-size:17px;font-weight:700;margin:22px 0 12px}
+  .hidden{display:none}
   @media (max-width:640px){.nav{gap:10px}.tabs{margin-left:0}.card{padding:16px}}
 </style>
 </head>
@@ -76,6 +92,7 @@
       <a href="#/board" data-route="board">留言板</a>
       <a href="#/posts" data-route="posts">帖子</a>
       <a href="#/notices" data-route="notices">公告</a>
+      <a href="#/me" data-route="me">我的</a>
     </nav>
   </div>
 </header>
@@ -85,6 +102,7 @@
 <script>
 /* ================= 常量 ================= */
 const REFRESH_SEC = 30;
+const AVATAR_POOL = ['😀','😎','🐱','🐶','🐰','🐼','🦊','🐻','🐸','🐯','🦁','🐨','🐷','🐤','🐙','🌸','⭐','🔥','🍀','🌙','🎮','📚','⚽','🎧'];
 /* 内置云端存储（免注册、免填写） */
 const DB_NS = 'gb38458504041104898';
 const DB_PATH = 'board';
@@ -96,14 +114,58 @@ function pad(n){ return String(n).padStart(2,'0'); }
 function fmtTime(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function esc(str){ return String(str==null?'':str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+/* ================= 本地身份（无账号，存浏览器） ================= */
+function getMe(){
+  let m = null;
+  try{ m = JSON.parse(localStorage.getItem('gb_me') || 'null'); }catch(e){ m = null; }
+  if(!m || !m.uid){
+    m = { uid: uid(), name: '游客' + Math.random().toString(36).slice(2,6), avatar: '😀' };
+    saveMe(m);
+  }
+  return m;
+}
+function saveMe(m){ localStorage.setItem('gb_me', JSON.stringify(m)); }
+let me = getMe();
+
 /* ================= 数据层（单文档 JSON 存取） ================= */
 function emptyState(){ return {messages:[], posts:[], notices:[]}; }
+function normReply(r){
+  return {
+    authorId: r.authorId || ('anon:' + (r.authorName || r.nickname || '匿名')),
+    authorName: r.authorName || r.nickname || '匿名',
+    authorAvatar: r.authorAvatar || '',
+    content: r.content || '',
+    time: r.time || '',
+    isAdmin: !!r.isAdmin
+  };
+}
 function normalize(j){
   const s = emptyState();
   if(j && typeof j === 'object'){
-    s.messages = Array.isArray(j.messages) ? j.messages : [];
-    s.posts    = Array.isArray(j.posts)    ? j.posts    : [];
-    s.notices  = Array.isArray(j.notices)  ? j.notices  : [];
+    s.messages = (Array.isArray(j.messages) ? j.messages : []).map(m => ({
+      id: m.id || uid(),
+      authorId: m.authorId || ('anon:' + (m.authorName || m.nickname || '匿名')),
+      authorName: m.authorName || m.nickname || '匿名',
+      authorAvatar: m.authorAvatar || '',
+      content: m.content || '',
+      status: m.status === 'done' ? 'done' : 'pending',
+      replies: (Array.isArray(m.replies) ? m.replies : []).map(normReply),
+      time: m.time || ''
+    }));
+    s.posts = (Array.isArray(j.posts) ? j.posts : []).map(p => ({
+      id: p.id || uid(),
+      authorId: p.authorId || ('anon:' + (p.authorName || p.author || '匿名')),
+      authorName: p.authorName || p.author || '匿名',
+      authorAvatar: p.authorAvatar || '',
+      title: p.title || '',
+      content: p.content || '',
+      likes: Array.isArray(p.likes) ? p.likes : [],
+      replies: (Array.isArray(p.replies) ? p.replies : []).map(normReply),
+      time: p.time || ''
+    }));
+    s.notices = (Array.isArray(j.notices) ? j.notices : []).map(n => ({
+      id: n.id || uid(), title: n.title || '', content: n.content || '', time: n.time || ''
+    }));
   }
   return s;
 }
@@ -120,7 +182,6 @@ async function dbSave(s){
   });
   if(!r.ok) throw new Error('数据保存失败（HTTP ' + r.status + '）');
 }
-/* 读最新 → 修改 → 写回 */
 async function persist(mutator){
   const s = await dbGet();
   mutator(s);
@@ -141,6 +202,26 @@ function errorBlock(){
   return `<div class="card" style="border-color:rgba(229,72,77,.3);color:var(--danger)">⚠ ${esc(loadError)}</div>`;
 }
 
+/* ================= 渲染辅助 ================= */
+function avatarInner(a){
+  const av = a && (a.authorAvatar || a.avatar);
+  const name = (a && (a.authorName || a.name)) || '匿';
+  return av ? esc(av) : esc(name.slice(0,1) || '匿');
+}
+function avatarHtml(a, big){
+  return `<div class="avatar${big?' big':''}">${avatarInner(a)}</div>`;
+}
+function authorLink(a, big){
+  const aid = encodeURIComponent(a.authorId);
+  return `<a class="avatar-link" href="#/user/${aid}" onclick="event.stopPropagation()">${avatarHtml(a, big)}</a>
+    <a class="nick-link" href="#/user/${aid}" onclick="event.stopPropagation()"><span class="nick">${esc(a.authorName)}</span></a>`;
+}
+function likeBtn(p){
+  const liked = p.likes.includes(me.uid);
+  const n = p.likes.length;
+  return `<button class="like-btn ${liked?'liked':''}" onclick="toggleLike('${p.id}')">${liked?'♥':'♡'} 赞 ${n}</button>`;
+}
+
 /* ================= 公告置顶 ================= */
 function noticesBlock(){
   if(!state.notices.length) return '';
@@ -158,13 +239,12 @@ function renderBoard(){
   const list = state.messages.map(m => messageCard(m)).join('') || '<div class="empty">还没有留言，来发第一条吧～</div>';
   app.innerHTML = `
     <h1 class="page-title">留言板</h1>
-    <p class="page-desc">写下你的留言，也可以回复别人的留言。</p>
+    <p class="page-desc">写下你的留言，也可以回复别人的留言。资料在「我的」里设置。</p>
     ${errorBlock()}
     ${noticesBlock()}
     <div class="card">
       <form onsubmit="return submitMessage(event)">
-        <div class="form-row"><label>昵称</label><input type="text" id="msgNick" maxlength="20" placeholder="怎么称呼你" required></div>
-        <div class="form-row"><label>留言内容</label><textarea id="msgContent" maxlength="500" placeholder="想说什么..." required></textarea></div>
+        <div class="form-row"><label>留言内容（以 ${esc(me.name)} 的身份）</label><textarea id="msgContent" maxlength="500" placeholder="想说什么..." required></textarea></div>
         <button class="btn btn-primary" type="submit">发表留言</button>
       </form>
     </div>
@@ -176,8 +256,8 @@ function messageCard(m){
   const replies = (m.replies || []).map(r => `
     <div class="reply">
       <div class="item-head">
-        <span class="nick">${esc(r.nickname)}</span>
-        ${r.isAdmin ? '<span class="badge-admin">管理员</span>' : ''}
+        ${authorLink(r)}
+        ${r.isAdmin ? '<span class="badge-admin">奶芙小葵</span>' : ''}
         <span class="time">${esc(r.time)}</span>
       </div>
       <div class="reply-body">${esc(r.content)}</div>
@@ -186,8 +266,7 @@ function messageCard(m){
   return `
     <div class="item" id="msg-${m.id}">
       <div class="item-head">
-        <div class="avatar">${esc(m.nickname.slice(0,1)||'访')}</div>
-        <span class="nick">${esc(m.nickname)}</span>
+        ${authorLink(m)}
         ${tag}
         <span class="time">${esc(m.time)}</span>
       </div>
@@ -197,8 +276,7 @@ function messageCard(m){
       </div>
       <div id="reply-form-${m.id}" class="reply-form hidden">
         <form onsubmit="return replyMessage(event,'${m.id}')">
-          <div class="form-row"><label>昵称</label><input type="text" id="rpNick-${m.id}" maxlength="20" placeholder="怎么称呼你" required></div>
-          <div class="form-row"><label>回复内容</label><textarea id="rpContent-${m.id}" maxlength="300" required></textarea></div>
+          <div class="form-row"><label>回复内容（以 ${esc(me.name)} 的身份）</label><textarea id="rpContent-${m.id}" maxlength="300" required></textarea></div>
           <button class="btn btn-primary btn-small" type="submit">发送回复</button>
           <button class="btn btn-ghost btn-small" type="button" onclick="toggleReplyForm('${m.id}')">取消</button>
         </form>
@@ -209,12 +287,12 @@ function messageCard(m){
 
 async function submitMessage(e){
   e.preventDefault();
-  const nick = document.getElementById('msgNick').value.trim();
   const content = document.getElementById('msgContent').value.trim();
-  if(!nick || !content) return false;
+  if(!content) return false;
   try{
     await persist(s => s.messages.unshift({
-      id:uid(), nickname:nick, content:content, status:'pending', replies:[], time:fmtTime(new Date())
+      authorId: me.uid, authorName: me.name, authorAvatar: me.avatar,
+      content: content, status: 'pending', replies: [], time: fmtTime(new Date())
     }));
     renderBoard();
   }catch(err){ alert(err.message); }
@@ -225,13 +303,12 @@ function toggleReplyForm(id){ document.getElementById('reply-form-'+id).classLis
 
 async function replyMessage(e, id){
   e.preventDefault();
-  const nick = document.getElementById('rpNick-'+id).value.trim();
   const content = document.getElementById('rpContent-'+id).value.trim();
   if(!content) return false;
   try{
     await persist(s => {
       const m = s.messages.find(x => x.id === id);
-      if(m) m.replies.push({nickname:nick, content:content, time:fmtTime(new Date()), isAdmin:false});
+      if(m) m.replies.push({authorId:me.uid, authorName:me.name, authorAvatar:me.avatar, content:content, time:fmtTime(new Date()), isAdmin:false});
     });
     route();
   }catch(err){ alert(err.message); }
@@ -239,21 +316,25 @@ async function replyMessage(e, id){
 }
 
 /* ================= 帖子 ================= */
-function renderPosts(){
-  const app = document.getElementById('app');
-  const list = state.posts.map(p => `
-    <a class="card post-card" href="#/post/${p.id}">
-      <div class="post-title">${esc(p.title)}</div>
+function postCard(p){
+  return `
+    <div class="card post-card" onclick="location.hash='#/post/${p.id}'">
+      <a class="post-title-link" href="#/post/${p.id}" onclick="event.stopPropagation()">${esc(p.title)}</a>
       <div class="post-summary">${esc(p.content)}</div>
       <div class="item-head" style="margin-top:10px">
-        <span class="nick">${esc(p.author)}</span>
+        ${authorLink(p)}
         <span class="time">${esc(p.time)}</span>
         <span class="time">回复 ${p.replies.length} 条</span>
       </div>
-    </a>`).join('') || '<div class="empty">还没有帖子，等待管理员发布。</div>';
+    </div>`;
+}
+
+function renderPosts(){
+  const app = document.getElementById('app');
+  const list = state.posts.map(postCard).join('') || '<div class="empty">还没有帖子，去「我的」发第一条吧。</div>';
   app.innerHTML = `
     <h1 class="page-title">帖子</h1>
-    <p class="page-desc">浏览主题帖子，点击查看详情和回复。</p>
+    <p class="page-desc">浏览主题帖子，点击查看详情、点赞和回复。</p>
     ${errorBlock()}
     ${list}
   `;
@@ -266,8 +347,8 @@ function renderPostDetail(id){
   const replies = p.replies.map(r => `
     <div class="reply">
       <div class="item-head">
-        <span class="nick">${esc(r.nickname)}</span>
-        ${r.isAdmin ? '<span class="badge-admin">管理员</span>' : ''}
+        ${authorLink(r)}
+        ${r.isAdmin ? '<span class="badge-admin">奶芙小葵</span>' : ''}
         <span class="time">${esc(r.time)}</span>
       </div>
       <div class="reply-body">${esc(r.content)}</div>
@@ -277,16 +358,16 @@ function renderPostDetail(id){
     <div class="card">
       <h1 class="page-title">${esc(p.title)}</h1>
       <div class="item-head" style="margin:8px 0 14px">
-        <span class="nick">${esc(p.author)}</span>
+        ${authorLink(p)}
         <span class="time">${esc(p.time)}</span>
       </div>
       <div class="item-body">${esc(p.content)}</div>
+      <div class="item-actions">${likeBtn(p)}</div>
     </div>
     <div class="card">
       <h3 style="margin-bottom:14px">回复（${p.replies.length}）</h3>
       <form onsubmit="return replyPost(event,'${p.id}')">
-        <div class="form-row"><label>昵称</label><input type="text" id="postRpNick" maxlength="20" placeholder="怎么称呼你" required></div>
-        <div class="form-row"><label>回复内容</label><textarea id="postRpContent" maxlength="300" required></textarea></div>
+        <div class="form-row"><label>回复内容（以 ${esc(me.name)} 的身份）</label><textarea id="postRpContent" maxlength="300" required></textarea></div>
         <button class="btn btn-primary" type="submit">发送回复</button>
       </form>
       <div class="replies">${replies || '<div class="empty">暂无回复</div>'}</div>
@@ -296,17 +377,29 @@ function renderPostDetail(id){
 
 async function replyPost(e, id){
   e.preventDefault();
-  const nick = document.getElementById('postRpNick').value.trim();
   const content = document.getElementById('postRpContent').value.trim();
-  if(!nick || !content) return false;
+  if(!content) return false;
   try{
     await persist(s => {
       const p = s.posts.find(x => x.id === id);
-      if(p) p.replies.push({nickname:nick, content:content, time:fmtTime(new Date()), isAdmin:false});
+      if(p) p.replies.push({authorId:me.uid, authorName:me.name, authorAvatar:me.avatar, content:content, time:fmtTime(new Date()), isAdmin:false});
     });
     renderPostDetail(id);
   }catch(err){ alert(err.message); }
   return false;
+}
+
+async function toggleLike(id){
+  try{
+    await persist(s => {
+      const p = s.posts.find(x => x.id === id);
+      if(!p) return;
+      p.likes = Array.isArray(p.likes) ? p.likes : [];
+      const i = p.likes.indexOf(me.uid);
+      if(i >= 0) p.likes.splice(i, 1); else p.likes.push(me.uid);
+    });
+    route();
+  }catch(err){ alert(err.message); }
 }
 
 /* ================= 公告页 ================= */
@@ -320,9 +413,100 @@ function renderNotices(){
     </div>`).join('') || '<div class="empty">暂无公告。</div>';
   app.innerHTML = `
     <h1 class="page-title">公告</h1>
-    <p class="page-desc">管理员发布的通知公告。</p>
+    <p class="page-desc">奶芙小葵发布的通知公告。</p>
     ${errorBlock()}
     ${list}
+  `;
+}
+
+/* ================= 我的 ================= */
+function renderMe(){
+  const app = document.getElementById('app');
+  const myPosts = state.posts.filter(p => p.authorId === me.uid);
+  const likedPosts = state.posts.filter(p => p.likes.includes(me.uid));
+  const avatarPick = AVATAR_POOL.map(a => `<button type="button" class="${a===me.avatar?'sel':''}" onclick="pickAvatar('${a}')">${a}</button>`).join('');
+  app.innerHTML = `
+    <h1 class="page-title">我的</h1>
+    <p class="page-desc">设置头像和昵称，发布帖子，查看我赞过的内容。</p>
+    ${errorBlock()}
+    <div class="card">
+      <div class="profile-head">
+        ${avatarHtml(me, true)}
+        <div class="profile-meta">
+          <div class="nick">${esc(me.name)}</div>
+          <div class="time">ID：${esc(me.uid)}</div>
+        </div>
+      </div>
+      <div class="form-row"><label>选择头像</label><div class="avatar-pick">${avatarPick}</div></div>
+      <div class="form-row"><label>昵称</label><input type="text" id="meName" maxlength="20" value="${esc(me.name)}"></div>
+      <button class="btn btn-primary" onclick="saveProfile()">保存资料</button>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:14px">发新帖子</h3>
+      <form onsubmit="return myCreatePost(event)">
+        <div class="form-row"><label>帖子标题</label><input type="text" id="myPostTitle" maxlength="60" required></div>
+        <div class="form-row"><label>帖子正文</label><textarea id="myPostContent" maxlength="1000" required></textarea></div>
+        <button class="btn btn-primary" type="submit">发布帖子</button>
+      </form>
+    </div>
+
+    <div class="section-title">我发的帖子（${myPosts.length}）</div>
+    ${myPosts.map(postCard).join('') || '<div class="empty">还没有发过帖子。</div>'}
+
+    <div class="section-title">我赞过的帖子（${likedPosts.length}）</div>
+    ${likedPosts.map(postCard).join('') || '<div class="empty">还没有赞过帖子。</div>'}
+  `;
+}
+
+function pickAvatar(a){ me.avatar = a; saveMe(me); renderMe(); }
+
+function saveProfile(){
+  const name = document.getElementById('meName').value.trim();
+  if(!name){ alert('昵称不能为空'); return; }
+  me.name = name; saveMe(me);
+  alert('资料已保存'); renderMe();
+}
+
+async function myCreatePost(e){
+  e.preventDefault();
+  const title = document.getElementById('myPostTitle').value.trim();
+  const content = document.getElementById('myPostContent').value.trim();
+  if(!title || !content) return false;
+  try{
+    await persist(s => s.posts.unshift({
+      authorId: me.uid, authorName: me.name, authorAvatar: me.avatar,
+      title: title, content: content, likes: [], replies: [], time: fmtTime(new Date())
+    }));
+    renderMe();
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+/* ================= 用户主页 ================= */
+function renderUser(uid){
+  const app = document.getElementById('app');
+  const msgs = state.messages.filter(m => m.authorId === uid);
+  const posts = state.posts.filter(p => p.authorId === uid);
+  const sample = msgs[0] || posts[0];
+  const name = sample ? sample.authorName : '匿名用户';
+  const avatar = sample ? sample.authorAvatar : '';
+  const isMe = uid === me.uid;
+  app.innerHTML = `
+    <p><a href="#/board" style="color:var(--primary);text-decoration:none">← 返回留言板</a></p>
+    <div class="card">
+      <div class="profile-head">
+        ${avatarHtml({authorName:name, authorAvatar:avatar}, true)}
+        <div class="profile-meta">
+          <div class="nick">${esc(name)}</div>
+          <div class="time">${isMe ? '这是你自己' : 'TA 的主页'} · 帖子 ${posts.length} · 留言 ${msgs.length}</div>
+        </div>
+      </div>
+    </div>
+    <div class="section-title">TA 发的帖子</div>
+    ${posts.map(postCard).join('') || '<div class="empty">还没有发过帖子。</div>'}
+    <div class="section-title">TA 的留言</div>
+    ${msgs.map(m => messageCard(m)).join('') || '<div class="empty">还没有留言。</div>'}
   `;
 }
 
@@ -335,8 +519,10 @@ function route(){
     a.classList.toggle('active', hash === h || hash.startsWith(h + '/'));
   });
   if(hash.startsWith('#/post/')){ renderPostDetail(hash.split('/')[2]); return; }
+  if(hash.startsWith('#/user/')){ renderUser(decodeURIComponent(hash.split('/')[2])); return; }
   if(hash === '#/posts') renderPosts();
   else if(hash === '#/notices') renderNotices();
+  else if(hash === '#/me') renderMe();
   else renderBoard();
 }
 window.addEventListener('hashchange', route);

@@ -87,6 +87,7 @@
 <script>
 /* ================= 常量 ================= */
 const ADMIN_PWD = '66102140084';
+const ADMIN_NAME = '奶芙小葵';
 const REFRESH_SEC = 30;
 /* 内置云端存储（免注册、免填写） */
 const DB_NS = 'gb38458504041104898';
@@ -104,9 +105,25 @@ function emptyState(){ return {messages:[], posts:[], notices:[]}; }
 function normalize(j){
   const s = emptyState();
   if(j && typeof j === 'object'){
-    s.messages = Array.isArray(j.messages) ? j.messages : [];
-    s.posts    = Array.isArray(j.posts)    ? j.posts    : [];
-    s.notices  = Array.isArray(j.notices)  ? j.notices  : [];
+    s.messages = (Array.isArray(j.messages) ? j.messages : []).map(m => ({
+      id: m.id,
+      nickname: m.authorName || m.nickname || '匿名',
+      status: m.status === 'done' ? 'done' : 'pending',
+      replies: (Array.isArray(m.replies) ? m.replies : []).map(r => ({
+        nickname: r.authorName || r.nickname || '匿名',
+        content: r.content || '', time: r.time || '', isAdmin: !!r.isAdmin
+      })),
+      content: m.content || '', time: m.time || ''
+    }));
+    s.posts = (Array.isArray(j.posts) ? j.posts : []).map(p => ({
+      id: p.id,
+      author: p.authorName || p.author || '匿名',
+      title: p.title || '', content: p.content || '',
+      likes: Array.isArray(p.likes) ? p.likes : [],
+      replies: Array.isArray(p.replies) ? p.replies : [],
+      time: p.time || ''
+    }));
+    s.notices = Array.isArray(j.notices) ? j.notices : [];
   }
   return s;
 }
@@ -194,12 +211,13 @@ function adminLogout(){ sessionStorage.removeItem('gb_admin'); location.href = '
 /* --- 留言管理 --- */
 function adminMessages(){
   const list = state.messages.map(m => {
-    const replies = (m.replies || []).map(r => `
+    const replies = (m.replies || []).map((r, ri) => `
       <div class="reply">
         <div class="item-head">
           <span class="nick">${esc(r.nickname)}</span>
-          ${r.isAdmin ? '<span class="badge-admin">管理员</span>' : ''}
+          ${r.isAdmin ? `<span class="badge-admin">${esc(ADMIN_NAME)}</span>` : ''}
           <span class="time">${esc(r.time)}</span>
+          <button class="btn btn-danger btn-small" onclick="deleteMessageReply('${m.id}',${ri})">删回复</button>
         </div>
         <div class="reply-body">${esc(r.content)}</div>
       </div>`).join('');
@@ -215,12 +233,14 @@ function adminMessages(){
         <div class="item-body">${esc(m.content)}</div>
         <div class="item-actions">
           <button class="btn btn-ghost btn-small" onclick="toggleAdminReply('${m.id}')">回复留言</button>
-          ${m.status !== 'done' ? `<button class="btn btn-ghost btn-small" style="color:var(--ok);border-color:rgba(24,160,88,.3)" onclick="markDone('${m.id}')">点击已处理</button>` : ''}
+          ${m.status === 'done'
+            ? `<button class="btn btn-ghost btn-small" style="color:var(--warn);border-color:rgba(240,160,32,.3)" onclick="toggleStatus('${m.id}')">取消已处理</button>`
+            : `<button class="btn btn-ghost btn-small" style="color:var(--ok);border-color:rgba(24,160,88,.3)" onclick="toggleStatus('${m.id}')">点击已处理</button>`}
           <button class="btn btn-danger btn-small" onclick="deleteMessage('${m.id}')">删除留言</button>
         </div>
         <div id="ar-${m.id}" class="reply-form hidden">
           <form onsubmit="return adminReply(event,'${m.id}')">
-            <div class="form-row"><label>回复内容（以管理员身份）</label><textarea id="arContent-${m.id}" maxlength="300" required></textarea></div>
+            <div class="form-row"><label>回复内容（以奶芙小葵身份）</label><textarea id="arContent-${m.id}" maxlength="300" required></textarea></div>
             <button class="btn btn-primary btn-small" type="submit">发送回复</button>
             <button class="btn btn-ghost btn-small" type="button" onclick="toggleAdminReply('${m.id}')">取消</button>
           </form>
@@ -240,18 +260,18 @@ async function adminReply(e, id){
   try{
     await persist(s => {
       const m = s.messages.find(x => x.id === id);
-      if(m) m.replies.push({nickname:'管理员', content:content, time:fmtTime(new Date()), isAdmin:true});
+      if(m) m.replies.push({nickname:ADMIN_NAME, authorName:ADMIN_NAME, content:content, time:fmtTime(new Date()), isAdmin:true});
     });
     renderAdmin();
   }catch(err){ alert(err.message); }
   return false;
 }
 
-async function markDone(id){
+async function toggleStatus(id){
   try{
     await persist(s => {
       const m = s.messages.find(x => x.id === id);
-      if(m) m.status = 'done';
+      if(m) m.status = m.status === 'done' ? 'pending' : 'done';
     });
     renderAdmin();
   }catch(err){ alert(err.message); }
@@ -265,28 +285,53 @@ async function deleteMessage(id){
   }catch(err){ alert(err.message); }
 }
 
+async function deleteMessageReply(mid, idx){
+  if(!confirm('确定删除这条回复吗？')) return;
+  try{
+    await persist(s => {
+      const m = s.messages.find(x => x.id === mid);
+      if(m && m.replies[idx]) m.replies.splice(idx, 1);
+    });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+}
+
 /* --- 帖子管理 --- */
 function adminPosts(){
-  const list = state.posts.map(p => `
+  const list = state.posts.map(p => {
+    const replies = (p.replies || []).map((r, ri) => `
+      <div class="reply">
+        <div class="item-head">
+          <span class="nick">${esc(r.nickname || r.authorName || '匿名')}</span>
+          ${r.isAdmin ? `<span class="badge-admin">${esc(ADMIN_NAME)}</span>` : ''}
+          <span class="time">${esc(r.time)}</span>
+          <button class="btn btn-danger btn-small" onclick="deletePostReply('${p.id}',${ri})">删回复</button>
+        </div>
+        <div class="reply-body">${esc(r.content)}</div>
+      </div>`).join('');
+    return `
     <div class="item">
       <div class="post-title">${esc(p.title)}</div>
       <div class="item-head" style="margin:6px 0">
         <span class="nick">${esc(p.author)}</span>
         <span class="time">${esc(p.time)}</span>
         <span class="time">回复 ${(p.replies||[]).length} 条</span>
+        <span class="time">赞 ${(p.likes||[]).length}</span>
       </div>
       <div class="post-summary" style="margin-bottom:12px">${esc(p.content)}</div>
       <div class="item-actions">
         <a class="btn btn-ghost btn-small" href="留言板.html#/post/${p.id}" target="_blank">查看帖子</a>
         <button class="btn btn-danger btn-small" onclick="deletePost('${p.id}')">删除帖子</button>
       </div>
-    </div>`).join('') || '<div class="empty">暂无帖子。</div>';
+      ${replies ? `<div class="replies">${replies}</div>` : ''}
+    </div>`;
+  }).join('') || '<div class="empty">暂无帖子。</div>';
   return `
     <div class="card">
       <h3 style="margin-bottom:14px">发布新帖子</h3>
       <form onsubmit="return adminCreatePost(event)">
         <div class="form-row"><label>帖子标题</label><input type="text" id="postTitle" maxlength="60" required></div>
-        <div class="form-row"><label>作者</label><input type="text" id="postAuthor" maxlength="20" value="管理员"></div>
+        <div class="form-row"><label>作者</label><input type="text" id="postAuthor" maxlength="20" value="奶芙小葵"></div>
         <div class="form-row"><label>帖子正文</label><textarea id="postContent" maxlength="1000" required></textarea></div>
         <button class="btn btn-primary" type="submit">发布帖子</button>
       </form>
@@ -298,12 +343,12 @@ function adminPosts(){
 async function adminCreatePost(e){
   e.preventDefault();
   const title = document.getElementById('postTitle').value.trim();
-  const author = document.getElementById('postAuthor').value.trim() || '管理员';
+  const author = document.getElementById('postAuthor').value.trim() || ADMIN_NAME;
   const content = document.getElementById('postContent').value.trim();
   if(!title || !content) return false;
   try{
     await persist(s => s.posts.unshift({
-      id:uid(), author:author, title:title, content:content, replies:[], time:fmtTime(new Date())
+      id:uid(), authorId:'admin', author:author, title:title, content:content, likes:[], replies:[], time:fmtTime(new Date())
     }));
     renderAdmin();
   }catch(err){ alert(err.message); }
@@ -314,6 +359,17 @@ async function deletePost(id){
   if(!confirm('确定删除这条帖子及其所有回复吗？')) return;
   try{
     await persist(s => { s.posts = s.posts.filter(x => x.id !== id); });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+}
+
+async function deletePostReply(pid, idx){
+  if(!confirm('确定删除这条回复吗？')) return;
+  try{
+    await persist(s => {
+      const p = s.posts.find(x => x.id === pid);
+      if(p && p.replies[idx]) p.replies.splice(idx, 1);
+    });
     renderAdmin();
   }catch(err){ alert(err.message); }
 }
