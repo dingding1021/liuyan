@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>留言板</title>
+<style>
+  :root{
+    --primary:#5b7cfa; --primary-dark:#4361d8; --accent:#8f6bf0;
+    --bg1:#eaf1ff; --bg2:#f6f0ff;
+    --card:rgba(255,255,255,.86); --card-solid:#ffffff;
+    --text:#1f2733; --text-sub:#66707f; --border:rgba(91,124,250,.16);
+    --ok:#18a058; --warn:#f0a020; --danger:#e5484d;
+    --radius:16px; --shadow:0 10px 30px rgba(70,90,180,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,-apple-system,sans-serif;color:var(--text);background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);min-height:100vh}
+  header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.78);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+  .nav{max-width:960px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+  .brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+  .tabs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .tabs a{text-decoration:none;color:var(--text-sub);padding:8px 16px;border-radius:10px;font-size:15px;transition:.15s}
+  .tabs a.active{background:var(--primary);color:#fff}
+  .tabs a:not(.active):hover{background:rgba(91,124,250,.12);color:var(--primary)}
+  main{max-width:960px;margin:0 auto;padding:28px 20px 60px}
+  .page-title{font-size:24px;font-weight:700;margin-bottom:6px}
+  .page-desc{color:var(--text-sub);font-size:14px;margin-bottom:22px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-bottom:18px}
+  .form-row{margin-bottom:14px}
+  .form-row label{display:block;font-size:14px;color:var(--text-sub);margin-bottom:6px}
+  input[type=text],textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;background:#fff;color:var(--text);outline:none;transition:.15s}
+  input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(91,124,250,.15)}
+  textarea{resize:vertical;min-height:84px;line-height:1.6}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:none;cursor:pointer;padding:10px 20px;border-radius:10px;font-size:15px;font-family:inherit;transition:.15s}
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-primary:hover{background:var(--primary-dark)}
+  .btn-ghost{background:#fff;border:1px solid var(--border);color:var(--text)}
+  .btn-ghost:hover{border-color:var(--primary);color:var(--primary)}
+  .btn-small{padding:6px 12px;font-size:13px;border-radius:8px}
+  .item{border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px;background:var(--card-solid)}
+  .item-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .avatar{width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(135deg,#c3d4ff,#e3d4ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--primary-dark)}
+  .nick{font-weight:600;font-size:15px}
+  .badge-admin{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;font-size:11px;padding:2px 8px;border-radius:6px;font-weight:500}
+  .time{color:var(--text-sub);font-size:12px}
+  .tag{font-size:12px;padding:3px 10px;border-radius:8px}
+  .tag-pending{background:rgba(240,160,32,.14);color:var(--warn)}
+  .tag-done{background:rgba(24,160,88,.13);color:var(--ok)}
+  .item-body{font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+  .item-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
+  .replies{margin-top:14px;border-top:1px dashed var(--border);padding-top:12px;display:flex;flex-direction:column;gap:12px}
+  .reply{background:#f6f8ff;border-radius:10px;padding:10px 12px}
+  .reply .reply-body{font-size:14px;line-height:1.6;margin-top:4px;white-space:pre-wrap;word-break:break-word}
+  .reply-form{margin-top:12px;background:#f6f8ff;border-radius:12px;padding:14px}
+  .reply-form .form-row{margin-bottom:10px}
+  .post-card{display:block;text-decoration:none;color:inherit}
+  .post-card:hover{border-color:var(--primary)}
+  .post-title{font-size:18px;font-weight:700;margin-bottom:6px}
+  .post-summary{color:var(--text-sub);font-size:14px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .notice-item{border-left:4px solid var(--accent)}
+  .notice-title{font-weight:700;font-size:16px;margin-bottom:6px}
+  .notice-top{display:flex;flex-direction:column;gap:12px;margin-bottom:18px}
+  .notice-top-item{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
+  .empty{text-align:center;color:var(--text-sub);padding:48px 0;font-size:15px}
+  @media (max-width:640px){.nav{gap:10px}.tabs{margin-left:0}.card{padding:16px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <div class="brand"><span class="logo">✉</span><span>留言板</span></div>
+    <nav class="tabs" id="tabs">
+      <a href="#/board" data-route="board">留言板</a>
+      <a href="#/posts" data-route="posts">帖子</a>
+      <a href="#/notices" data-route="notices">公告</a>
+    </nav>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<script>
+/* ================= 常量 ================= */
+const REFRESH_SEC = 30;
+/* 内置云端存储（免注册、免填写） */
+const DB_NS = 'gb38458504041104898';
+const DB_PATH = 'board';
+const DB_URL = 'https://mantledb.sh/v2/' + DB_NS + '/' + DB_PATH;
+
+/* ================= 工具 ================= */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmtTime(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function esc(str){ return String(str==null?'':str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ================= 数据层（单文档 JSON 存取） ================= */
+function emptyState(){ return {messages:[], posts:[], notices:[]}; }
+function normalize(j){
+  const s = emptyState();
+  if(j && typeof j === 'object'){
+    s.messages = Array.isArray(j.messages) ? j.messages : [];
+    s.posts    = Array.isArray(j.posts)    ? j.posts    : [];
+    s.notices  = Array.isArray(j.notices)  ? j.notices  : [];
+  }
+  return s;
+}
+async function dbGet(){
+  const r = await fetch(DB_URL, {cache:'no-store'});
+  if(r.status === 404) return emptyState();
+  if(!r.ok) throw new Error('数据读取失败（HTTP ' + r.status + '），稍后自动重试');
+  return normalize(await r.json());
+}
+async function dbSave(s){
+  const r = await fetch(DB_URL, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(s), cache:'no-store'
+  });
+  if(!r.ok) throw new Error('数据保存失败（HTTP ' + r.status + '）');
+}
+/* 读最新 → 修改 → 写回 */
+async function persist(mutator){
+  const s = await dbGet();
+  mutator(s);
+  await dbSave(s);
+  state = await dbGet();
+}
+
+let state = emptyState();
+let loadError = '';
+
+async function refresh(){
+  loadError = '';
+  try{ state = await dbGet(); }catch(e){ loadError = e.message || String(e); }
+}
+
+function errorBlock(){
+  if(!loadError) return '';
+  return `<div class="card" style="border-color:rgba(229,72,77,.3);color:var(--danger)">⚠ ${esc(loadError)}</div>`;
+}
+
+/* ================= 公告置顶 ================= */
+function noticesBlock(){
+  if(!state.notices.length) return '';
+  return `<div class="notice-top">${state.notices.map(n => `
+    <div class="notice-top-item">
+      <div class="notice-title">${esc(n.title)}</div>
+      <div class="item-body">${esc(n.content)}</div>
+      <div class="time" style="margin-top:6px">${esc(n.time)}</div>
+    </div>`).join('')}</div>`;
+}
+
+/* ================= 留言板 ================= */
+function renderBoard(){
+  const app = document.getElementById('app');
+  const list = state.messages.map(m => messageCard(m)).join('') || '<div class="empty">还没有留言，来发第一条吧～</div>';
+  app.innerHTML = `
+    <h1 class="page-title">留言板</h1>
+    <p class="page-desc">写下你的留言，也可以回复别人的留言。</p>
+    ${errorBlock()}
+    ${noticesBlock()}
+    <div class="card">
+      <form onsubmit="return submitMessage(event)">
+        <div class="form-row"><label>昵称</label><input type="text" id="msgNick" maxlength="20" placeholder="怎么称呼你" required></div>
+        <div class="form-row"><label>留言内容</label><textarea id="msgContent" maxlength="500" placeholder="想说什么..." required></textarea></div>
+        <button class="btn btn-primary" type="submit">发表留言</button>
+      </form>
+    </div>
+    ${list}
+  `;
+}
+
+function messageCard(m){
+  const replies = (m.replies || []).map(r => `
+    <div class="reply">
+      <div class="item-head">
+        <span class="nick">${esc(r.nickname)}</span>
+        ${r.isAdmin ? '<span class="badge-admin">管理员</span>' : ''}
+        <span class="time">${esc(r.time)}</span>
+      </div>
+      <div class="reply-body">${esc(r.content)}</div>
+    </div>`).join('');
+  const tag = m.status === 'done' ? '<span class="tag tag-done">已处理</span>' : '<span class="tag tag-pending">待处理</span>';
+  return `
+    <div class="item" id="msg-${m.id}">
+      <div class="item-head">
+        <div class="avatar">${esc(m.nickname.slice(0,1)||'访')}</div>
+        <span class="nick">${esc(m.nickname)}</span>
+        ${tag}
+        <span class="time">${esc(m.time)}</span>
+      </div>
+      <div class="item-body">${esc(m.content)}</div>
+      <div class="item-actions">
+        <button class="btn btn-ghost btn-small" onclick="toggleReplyForm('${m.id}')">回复</button>
+      </div>
+      <div id="reply-form-${m.id}" class="reply-form hidden">
+        <form onsubmit="return replyMessage(event,'${m.id}')">
+          <div class="form-row"><label>昵称</label><input type="text" id="rpNick-${m.id}" maxlength="20" placeholder="怎么称呼你" required></div>
+          <div class="form-row"><label>回复内容</label><textarea id="rpContent-${m.id}" maxlength="300" required></textarea></div>
+          <button class="btn btn-primary btn-small" type="submit">发送回复</button>
+          <button class="btn btn-ghost btn-small" type="button" onclick="toggleReplyForm('${m.id}')">取消</button>
+        </form>
+      </div>
+      ${replies ? `<div class="replies">${replies}</div>` : ''}
+    </div>`;
+}
+
+async function submitMessage(e){
+  e.preventDefault();
+  const nick = document.getElementById('msgNick').value.trim();
+  const content = document.getElementById('msgContent').value.trim();
+  if(!nick || !content) return false;
+  try{
+    await persist(s => s.messages.unshift({
+      id:uid(), nickname:nick, content:content, status:'pending', replies:[], time:fmtTime(new Date())
+    }));
+    renderBoard();
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+function toggleReplyForm(id){ document.getElementById('reply-form-'+id).classList.toggle('hidden'); }
+
+async function replyMessage(e, id){
+  e.preventDefault();
+  const nick = document.getElementById('rpNick-'+id).value.trim();
+  const content = document.getElementById('rpContent-'+id).value.trim();
+  if(!content) return false;
+  try{
+    await persist(s => {
+      const m = s.messages.find(x => x.id === id);
+      if(m) m.replies.push({nickname:nick, content:content, time:fmtTime(new Date()), isAdmin:false});
+    });
+    route();
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+/* ================= 帖子 ================= */
+function renderPosts(){
+  const app = document.getElementById('app');
+  const list = state.posts.map(p => `
+    <a class="card post-card" href="#/post/${p.id}">
+      <div class="post-title">${esc(p.title)}</div>
+      <div class="post-summary">${esc(p.content)}</div>
+      <div class="item-head" style="margin-top:10px">
+        <span class="nick">${esc(p.author)}</span>
+        <span class="time">${esc(p.time)}</span>
+        <span class="time">回复 ${p.replies.length} 条</span>
+      </div>
+    </a>`).join('') || '<div class="empty">还没有帖子，等待管理员发布。</div>';
+  app.innerHTML = `
+    <h1 class="page-title">帖子</h1>
+    <p class="page-desc">浏览主题帖子，点击查看详情和回复。</p>
+    ${errorBlock()}
+    ${list}
+  `;
+}
+
+function renderPostDetail(id){
+  const app = document.getElementById('app');
+  const p = state.posts.find(x => x.id === id);
+  if(!p){ app.innerHTML = '<div class="empty">帖子不存在或已被删除。</div>'; return; }
+  const replies = p.replies.map(r => `
+    <div class="reply">
+      <div class="item-head">
+        <span class="nick">${esc(r.nickname)}</span>
+        ${r.isAdmin ? '<span class="badge-admin">管理员</span>' : ''}
+        <span class="time">${esc(r.time)}</span>
+      </div>
+      <div class="reply-body">${esc(r.content)}</div>
+    </div>`).join('');
+  app.innerHTML = `
+    <p><a href="#/posts" style="color:var(--primary);text-decoration:none">← 返回帖子列表</a></p>
+    <div class="card">
+      <h1 class="page-title">${esc(p.title)}</h1>
+      <div class="item-head" style="margin:8px 0 14px">
+        <span class="nick">${esc(p.author)}</span>
+        <span class="time">${esc(p.time)}</span>
+      </div>
+      <div class="item-body">${esc(p.content)}</div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:14px">回复（${p.replies.length}）</h3>
+      <form onsubmit="return replyPost(event,'${p.id}')">
+        <div class="form-row"><label>昵称</label><input type="text" id="postRpNick" maxlength="20" placeholder="怎么称呼你" required></div>
+        <div class="form-row"><label>回复内容</label><textarea id="postRpContent" maxlength="300" required></textarea></div>
+        <button class="btn btn-primary" type="submit">发送回复</button>
+      </form>
+      <div class="replies">${replies || '<div class="empty">暂无回复</div>'}</div>
+    </div>
+  `;
+}
+
+async function replyPost(e, id){
+  e.preventDefault();
+  const nick = document.getElementById('postRpNick').value.trim();
+  const content = document.getElementById('postRpContent').value.trim();
+  if(!nick || !content) return false;
+  try{
+    await persist(s => {
+      const p = s.posts.find(x => x.id === id);
+      if(p) p.replies.push({nickname:nick, content:content, time:fmtTime(new Date()), isAdmin:false});
+    });
+    renderPostDetail(id);
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+/* ================= 公告页 ================= */
+function renderNotices(){
+  const app = document.getElementById('app');
+  const list = state.notices.map(n => `
+    <div class="item notice-item">
+      <div class="notice-title">${esc(n.title)}</div>
+      <div class="time" style="margin-bottom:8px">${esc(n.time)}</div>
+      <div class="item-body">${esc(n.content)}</div>
+    </div>`).join('') || '<div class="empty">暂无公告。</div>';
+  app.innerHTML = `
+    <h1 class="page-title">公告</h1>
+    <p class="page-desc">管理员发布的通知公告。</p>
+    ${errorBlock()}
+    ${list}
+  `;
+}
+
+/* ================= 路由 ================= */
+function route(){
+  const hash = location.hash || '#/board';
+  const tabs = document.querySelectorAll('#tabs a');
+  tabs.forEach(a => {
+    const h = a.getAttribute('href');
+    a.classList.toggle('active', hash === h || hash.startsWith(h + '/'));
+  });
+  if(hash.startsWith('#/post/')){ renderPostDetail(hash.split('/')[2]); return; }
+  if(hash === '#/posts') renderPosts();
+  else if(hash === '#/notices') renderNotices();
+  else renderBoard();
+}
+window.addEventListener('hashchange', route);
+
+(async function boot(){
+  await refresh(); route();
+  setInterval(async () => {
+    await refresh();
+    const el = document.activeElement;
+    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+    if(!typing) route();
+  }, REFRESH_SEC * 1000);
+})();
+</script>
+</body>
+</html>

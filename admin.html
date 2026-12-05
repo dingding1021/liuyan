@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>留言板 · 后台管理</title>
+<style>
+  :root{
+    --primary:#5b7cfa; --primary-dark:#4361d8; --accent:#8f6bf0;
+    --bg1:#eaf1ff; --bg2:#f6f0ff;
+    --card:rgba(255,255,255,.86); --card-solid:#ffffff;
+    --text:#1f2733; --text-sub:#66707f; --border:rgba(91,124,250,.16);
+    --ok:#18a058; --warn:#f0a020; --danger:#e5484d;
+    --radius:16px; --shadow:0 10px 30px rgba(70,90,180,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,-apple-system,sans-serif;color:var(--text);background:linear-gradient(135deg,var(--bg1) 0%,var(--bg2) 100%);min-height:100vh}
+  header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.78);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+  .nav{max-width:960px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+  .brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+  .tabs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .tabs a{text-decoration:none;color:var(--text-sub);padding:8px 16px;border-radius:10px;font-size:15px;transition:.15s}
+  .tabs a:hover{background:rgba(91,124,250,.12);color:var(--primary)}
+  main{max-width:960px;margin:0 auto;padding:28px 20px 60px}
+  .page-title{font-size:24px;font-weight:700;margin-bottom:6px}
+  .page-desc{color:var(--text-sub);font-size:14px;margin-bottom:22px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-bottom:18px}
+  .form-row{margin-bottom:14px}
+  .form-row label{display:block;font-size:14px;color:var(--text-sub);margin-bottom:6px}
+  input[type=text],textarea{width:100%;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;background:#fff;color:var(--text);outline:none;transition:.15s}
+  input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(91,124,250,.15)}
+  textarea{resize:vertical;min-height:84px;line-height:1.6}
+  .btn{display:inline-flex;align-items:center;gap:6px;border:none;cursor:pointer;padding:10px 20px;border-radius:10px;font-size:15px;font-family:inherit;transition:.15s}
+  .btn-primary{background:var(--primary);color:#fff}
+  .btn-primary:hover{background:var(--primary-dark)}
+  .btn-ghost{background:#fff;border:1px solid var(--border);color:var(--text)}
+  .btn-ghost:hover{border-color:var(--primary);color:var(--primary)}
+  .btn-danger{background:#fff;border:1px solid rgba(229,72,77,.3);color:var(--danger)}
+  .btn-danger:hover{background:var(--danger);color:#fff}
+  .btn-small{padding:6px 12px;font-size:13px;border-radius:8px}
+  .item{border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:16px;background:var(--card-solid)}
+  .item-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .avatar{width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(135deg,#c3d4ff,#e3d4ff);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--primary-dark)}
+  .nick{font-weight:600;font-size:15px}
+  .badge-admin{background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff;font-size:11px;padding:2px 8px;border-radius:6px;font-weight:500}
+  .time{color:var(--text-sub);font-size:12px}
+  .tag{font-size:12px;padding:3px 10px;border-radius:8px}
+  .tag-pending{background:rgba(240,160,32,.14);color:var(--warn)}
+  .tag-done{background:rgba(24,160,88,.13);color:var(--ok)}
+  .item-body{font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+  .item-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
+  .replies{margin-top:14px;border-top:1px dashed var(--border);padding-top:12px;display:flex;flex-direction:column;gap:12px}
+  .reply{background:#f6f8ff;border-radius:10px;padding:10px 12px}
+  .reply .reply-body{font-size:14px;line-height:1.6;margin-top:4px;white-space:pre-wrap;word-break:break-word}
+  .reply-form{margin-top:12px;background:#f6f8ff;border-radius:12px;padding:14px}
+  .reply-form .form-row{margin-bottom:10px}
+  .post-title{font-size:18px;font-weight:700;margin-bottom:6px}
+  .post-summary{color:var(--text-sub);font-size:14px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .notice-item{border-left:4px solid var(--accent)}
+  .notice-title{font-weight:700;font-size:16px;margin-bottom:6px}
+  .empty{text-align:center;color:var(--text-sub);padding:48px 0;font-size:15px}
+  .admin-tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+  .admin-tabs button{padding:9px 18px;border-radius:10px;border:1px solid var(--border);background:#fff;cursor:pointer;font-size:14px;color:var(--text-sub)}
+  .admin-tabs button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .login-box{max-width:380px;margin:60px auto}
+  .login-box h2{margin-bottom:18px;font-size:22px}
+  .hidden{display:none}
+  .footer-tip{text-align:center;color:var(--text-sub);font-size:12px;margin-top:30px;line-height:1.7}
+  @media (max-width:640px){.nav{gap:10px}.tabs{margin-left:0}.card{padding:16px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <div class="brand"><span class="logo">🔒</span><span>留言板 · 后台管理</span></div>
+    <nav class="tabs">
+      <a href="留言板.html">查看前台</a>
+    </nav>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<script>
+/* ================= 常量 ================= */
+const ADMIN_PWD = '66102140084';
+const REFRESH_SEC = 30;
+/* 内置云端存储（免注册、免填写） */
+const DB_NS = 'gb38458504041104898';
+const DB_PATH = 'board';
+const DB_URL = 'https://mantledb.sh/v2/' + DB_NS + '/' + DB_PATH;
+
+/* ================= 工具 ================= */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmtTime(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function esc(str){ return String(str==null?'':str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ================= 数据层 ================= */
+function emptyState(){ return {messages:[], posts:[], notices:[]}; }
+function normalize(j){
+  const s = emptyState();
+  if(j && typeof j === 'object'){
+    s.messages = Array.isArray(j.messages) ? j.messages : [];
+    s.posts    = Array.isArray(j.posts)    ? j.posts    : [];
+    s.notices  = Array.isArray(j.notices)  ? j.notices  : [];
+  }
+  return s;
+}
+async function dbGet(){
+  const r = await fetch(DB_URL, {cache:'no-store'});
+  if(r.status === 404) return emptyState();
+  if(!r.ok) throw new Error('数据读取失败（HTTP ' + r.status + '），稍后自动重试');
+  return normalize(await r.json());
+}
+async function dbSave(s){
+  const r = await fetch(DB_URL, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(s), cache:'no-store'
+  });
+  if(!r.ok) throw new Error('数据保存失败（HTTP ' + r.status + '）');
+}
+async function persist(mutator){
+  const s = await dbGet();
+  mutator(s);
+  await dbSave(s);
+  state = await dbGet();
+}
+
+let state = emptyState();
+let loadError = '';
+
+async function refresh(){
+  loadError = '';
+  try{ state = await dbGet(); }catch(e){ loadError = e.message || String(e); }
+}
+
+function errorBlock(){
+  if(!loadError) return '';
+  return `<div class="card" style="border-color:rgba(229,72,77,.3);color:var(--danger)">⚠ ${esc(loadError)}</div>`;
+}
+
+/* ================= 后台 ================= */
+let adminTab = 'messages';
+function isAdminLogin(){ return sessionStorage.getItem('gb_admin') === '1'; }
+
+function renderAdmin(){
+  const app = document.getElementById('app');
+  if(!isAdminLogin()){
+    app.innerHTML = `
+      <div class="card login-box">
+        <h2>后台管理登录</h2>
+        <form onsubmit="return adminLogin(event)">
+          <div class="form-row"><label>管理密码</label><input type="password" id="adminPwd" placeholder="请输入后台密码" required></div>
+          <button class="btn btn-primary" type="submit" style="width:100%">登录</button>
+        </form>
+        <p class="footer-tip" id="loginTip"></p>
+      </div>`;
+    return;
+  }
+  let body = '';
+  if(adminTab === 'messages') body = adminMessages();
+  else if(adminTab === 'posts') body = adminPosts();
+  else body = adminNotices();
+
+  app.innerHTML = `
+    <h1 class="page-title">后台管理</h1>
+    <p class="page-desc">回复留言、标记已处理、发布公告与帖子、删除内容。</p>
+    <div class="admin-tabs">
+      <button class="${adminTab==='messages'?'active':''}" onclick="setAdminTab('messages')">留言管理（${state.messages.length}）</button>
+      <button class="${adminTab==='posts'?'active':''}" onclick="setAdminTab('posts')">帖子管理（${state.posts.length}）</button>
+      <button class="${adminTab==='notices'?'active':''}" onclick="setAdminTab('notices')">公告管理（${state.notices.length}）</button>
+      <button class="btn-ghost" onclick="adminLogout()">退出登录</button>
+    </div>
+    ${errorBlock()}
+    ${body}
+  `;
+}
+
+function setAdminTab(t){ adminTab = t; renderAdmin(); }
+
+function adminLogin(e){
+  e.preventDefault();
+  const pwd = document.getElementById('adminPwd').value;
+  if(pwd === ADMIN_PWD){ sessionStorage.setItem('gb_admin','1'); renderAdmin(); }
+  else{ document.getElementById('loginTip').textContent = '密码错误，请重试。'; }
+  return false;
+}
+function adminLogout(){ sessionStorage.removeItem('gb_admin'); location.href = '留言板.html'; }
+
+/* --- 留言管理 --- */
+function adminMessages(){
+  const list = state.messages.map(m => {
+    const replies = (m.replies || []).map(r => `
+      <div class="reply">
+        <div class="item-head">
+          <span class="nick">${esc(r.nickname)}</span>
+          ${r.isAdmin ? '<span class="badge-admin">管理员</span>' : ''}
+          <span class="time">${esc(r.time)}</span>
+        </div>
+        <div class="reply-body">${esc(r.content)}</div>
+      </div>`).join('');
+    const tag = m.status === 'done' ? '<span class="tag tag-done">已处理</span>' : '<span class="tag tag-pending">待处理</span>';
+    return `
+      <div class="item">
+        <div class="item-head">
+          <div class="avatar">${esc(m.nickname.slice(0,1)||'访')}</div>
+          <span class="nick">${esc(m.nickname)}</span>
+          ${tag}
+          <span class="time">${esc(m.time)}</span>
+        </div>
+        <div class="item-body">${esc(m.content)}</div>
+        <div class="item-actions">
+          <button class="btn btn-ghost btn-small" onclick="toggleAdminReply('${m.id}')">回复留言</button>
+          ${m.status !== 'done' ? `<button class="btn btn-ghost btn-small" style="color:var(--ok);border-color:rgba(24,160,88,.3)" onclick="markDone('${m.id}')">点击已处理</button>` : ''}
+          <button class="btn btn-danger btn-small" onclick="deleteMessage('${m.id}')">删除留言</button>
+        </div>
+        <div id="ar-${m.id}" class="reply-form hidden">
+          <form onsubmit="return adminReply(event,'${m.id}')">
+            <div class="form-row"><label>回复内容（以管理员身份）</label><textarea id="arContent-${m.id}" maxlength="300" required></textarea></div>
+            <button class="btn btn-primary btn-small" type="submit">发送回复</button>
+            <button class="btn btn-ghost btn-small" type="button" onclick="toggleAdminReply('${m.id}')">取消</button>
+          </form>
+        </div>
+        ${replies ? `<div class="replies">${replies}</div>` : ''}
+      </div>`;
+  }).join('') || '<div class="empty">暂无留言。</div>';
+  return list;
+}
+
+function toggleAdminReply(id){ document.getElementById('ar-'+id).classList.toggle('hidden'); }
+
+async function adminReply(e, id){
+  e.preventDefault();
+  const content = document.getElementById('arContent-'+id).value.trim();
+  if(!content) return false;
+  try{
+    await persist(s => {
+      const m = s.messages.find(x => x.id === id);
+      if(m) m.replies.push({nickname:'管理员', content:content, time:fmtTime(new Date()), isAdmin:true});
+    });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+async function markDone(id){
+  try{
+    await persist(s => {
+      const m = s.messages.find(x => x.id === id);
+      if(m) m.status = 'done';
+    });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+}
+
+async function deleteMessage(id){
+  if(!confirm('确定删除这条留言及其所有回复吗？')) return;
+  try{
+    await persist(s => { s.messages = s.messages.filter(x => x.id !== id); });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+}
+
+/* --- 帖子管理 --- */
+function adminPosts(){
+  const list = state.posts.map(p => `
+    <div class="item">
+      <div class="post-title">${esc(p.title)}</div>
+      <div class="item-head" style="margin:6px 0">
+        <span class="nick">${esc(p.author)}</span>
+        <span class="time">${esc(p.time)}</span>
+        <span class="time">回复 ${(p.replies||[]).length} 条</span>
+      </div>
+      <div class="post-summary" style="margin-bottom:12px">${esc(p.content)}</div>
+      <div class="item-actions">
+        <a class="btn btn-ghost btn-small" href="留言板.html#/post/${p.id}" target="_blank">查看帖子</a>
+        <button class="btn btn-danger btn-small" onclick="deletePost('${p.id}')">删除帖子</button>
+      </div>
+    </div>`).join('') || '<div class="empty">暂无帖子。</div>';
+  return `
+    <div class="card">
+      <h3 style="margin-bottom:14px">发布新帖子</h3>
+      <form onsubmit="return adminCreatePost(event)">
+        <div class="form-row"><label>帖子标题</label><input type="text" id="postTitle" maxlength="60" required></div>
+        <div class="form-row"><label>作者</label><input type="text" id="postAuthor" maxlength="20" value="管理员"></div>
+        <div class="form-row"><label>帖子正文</label><textarea id="postContent" maxlength="1000" required></textarea></div>
+        <button class="btn btn-primary" type="submit">发布帖子</button>
+      </form>
+    </div>
+    ${list}
+  `;
+}
+
+async function adminCreatePost(e){
+  e.preventDefault();
+  const title = document.getElementById('postTitle').value.trim();
+  const author = document.getElementById('postAuthor').value.trim() || '管理员';
+  const content = document.getElementById('postContent').value.trim();
+  if(!title || !content) return false;
+  try{
+    await persist(s => s.posts.unshift({
+      id:uid(), author:author, title:title, content:content, replies:[], time:fmtTime(new Date())
+    }));
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+async function deletePost(id){
+  if(!confirm('确定删除这条帖子及其所有回复吗？')) return;
+  try{
+    await persist(s => { s.posts = s.posts.filter(x => x.id !== id); });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+}
+
+/* --- 公告管理 --- */
+function adminNotices(){
+  const list = state.notices.map(n => `
+    <div class="item notice-item">
+      <div class="notice-title">${esc(n.title)}</div>
+      <div class="time" style="margin-bottom:8px">${esc(n.time)}</div>
+      <div class="item-body">${esc(n.content)}</div>
+      <div class="item-actions">
+        <button class="btn btn-danger btn-small" onclick="deleteNotice('${n.id}')">删除公告</button>
+      </div>
+    </div>`).join('') || '<div class="empty">暂无公告。</div>';
+  return `
+    <div class="card">
+      <h3 style="margin-bottom:14px">发布新公告</h3>
+      <form onsubmit="return adminCreateNotice(event)">
+        <div class="form-row"><label>公告标题</label><input type="text" id="noticeTitle" maxlength="60" required></div>
+        <div class="form-row"><label>公告内容</label><textarea id="noticeContent" maxlength="500" required></textarea></div>
+        <button class="btn btn-primary" type="submit">发布公告</button>
+      </form>
+    </div>
+    ${list}
+  `;
+}
+
+async function adminCreateNotice(e){
+  e.preventDefault();
+  const title = document.getElementById('noticeTitle').value.trim();
+  const content = document.getElementById('noticeContent').value.trim();
+  if(!title || !content) return false;
+  try{
+    await persist(s => s.notices.unshift({
+      id:uid(), title:title, content:content, time:fmtTime(new Date())
+    }));
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+  return false;
+}
+
+async function deleteNotice(id){
+  if(!confirm('确定删除这条公告吗？')) return;
+  try{
+    await persist(s => { s.notices = s.notices.filter(x => x.id !== id); });
+    renderAdmin();
+  }catch(err){ alert(err.message); }
+}
+
+/* ================= 启动 ================= */
+(async function boot(){
+  await refresh(); renderAdmin();
+  setInterval(async () => {
+    if(!isAdminLogin()) return;
+    await refresh();
+    const el = document.activeElement;
+    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+    if(!typing) renderAdmin();
+  }, REFRESH_SEC * 1000);
+})();
+</script>
+</body>
+</html>
